@@ -459,22 +459,33 @@ export default function App() {
               <div className="ml-auto flex items-center gap-1">
                 <ToggleGroup
                   aria-label="Editor mode"
-                  variant="outline"
                   size="sm"
-                  spacing={0}
+                  spacing={1}
+                  className="rounded-lg bg-muted/60 p-0.5"
                   value={[mode]}
                   onValueChange={(value) => {
                     const next = value.at(-1)
                     if (next === "formatted" || next === "raw") setMode(next)
                   }}
                 >
-                  <ToggleGroupItem value="formatted">Formatted</ToggleGroupItem>
-                  <ToggleGroupItem value="raw">Markdown</ToggleGroupItem>
+                  <ToggleGroupItem
+                    value="formatted"
+                    className="rounded-md aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm"
+                  >
+                    Formatted
+                  </ToggleGroupItem>
+                  <ToggleGroupItem
+                    value="raw"
+                    className="rounded-md aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm"
+                  >
+                    Markdown
+                  </ToggleGroupItem>
                 </ToggleGroup>
                 <Button
                   variant="ghost"
                   size="sm"
                   aria-pressed={findOpen}
+                  className={findOpen ? "bg-muted" : undefined}
                   onClick={() => {
                     setFindOpen((open) => !open)
                     setFindCursor(0)
@@ -491,15 +502,20 @@ export default function App() {
                       </Button>
                     }
                   />
-                  <DropdownMenuContent align="end">
+                  <DropdownMenuContent align="end" className="w-72 min-w-72">
                     <DropdownMenuItem onClick={() => void saveDocument(active.id, true)}>Save As</DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuGroup>
                       <DropdownMenuLabel>Recent files</DropdownMenuLabel>
                       {recent.length ? (
                         recent.map((path) => (
-                          <DropdownMenuItem key={path} onClick={() => void openPaths([path])}>
-                            {fileTitle(path)}
+                          <DropdownMenuItem
+                            key={path}
+                            title={path}
+                            className="min-w-0"
+                            onClick={() => void openPaths([path])}
+                          >
+                            <span className="truncate">{fileTitle(path)}</span>
                           </DropdownMenuItem>
                         ))
                       ) : (
@@ -558,8 +574,8 @@ export default function App() {
                     <div
                       key={document.id}
                       className={cn(
-                        "inline-flex items-center rounded-lg",
-                        selected ? "bg-secondary" : "hover:bg-muted",
+                        "inline-flex items-center rounded-md border border-transparent",
+                        selected ? "border-border/60 bg-muted" : "hover:bg-muted/60",
                       )}
                     >
                       <Button
@@ -567,6 +583,7 @@ export default function App() {
                         size="sm"
                         role="tab"
                         aria-selected={selected}
+                        className={selected ? "text-foreground" : "text-muted-foreground"}
                         onClick={() => setActiveId(document.id)}
                       >
                         {isDirty(document) ? "• " : ""}
@@ -597,8 +614,8 @@ export default function App() {
           </Alert>
         ) : null}
 
-        <main className="min-h-0 flex-1 overflow-auto px-6 py-8">
-          <div className="w-full">
+        <main className="min-h-0 flex-1 overflow-auto bg-background">
+          <div className="w-full px-4 py-4 sm:px-6 sm:py-5">
             <WriteEditor
               key={active.id}
               ref={editorRef}

@@ -137,31 +137,66 @@
 }
 
 .ProseMirror ::selection {
-  background: oklch(0.62 0.14 255 / 45%);
+  background: oklch(0.62 0.14 255 / 35%);
   color: inherit;
 }
 
 .ProseMirror .block-selected,
 .ProseMirror .ProseMirror-selectednode {
-  position: relative;
-  border-radius: 0.35rem;
+  background: color-mix(in oklch, oklch(0.62 0.14 255) 28%, var(--background));
+  border-radius: 0.2rem;
+  box-shadow: 0 0 0 0.2rem color-mix(in oklch, oklch(0.62 0.14 255) 28%, var(--background));
 }
 
-.ProseMirror .block-selected::after,
-.ProseMirror .ProseMirror-selectednode::after {
-  content: "";
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  border-radius: 0.35rem;
-  background: oklch(0.62 0.14 255 / 18%);
-  box-shadow: inset 0 0 0 2px oklch(0.62 0.14 255 / 42%);
-  pointer-events: none;
+.ProseMirror li.block-selected {
+  margin-top: 0;
+  margin-bottom: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: color-mix(in oklch, oklch(0.62 0.14 255) 28%, var(--background));
+  margin-left: -1.6rem;
+  padding-left: 1.6rem;
+}
+
+.ProseMirror li.block-selected > p {
+  margin: 0;
+  padding: 0.12rem 0;
+}
+
+.ProseMirror li.block-selected + li.block-selected {
+  margin-top: -1px;
+  padding-top: 1px;
+}
+
+.ProseMirror li.block-selected:first-child,
+.ProseMirror li.block-selected:not(.block-selected + .block-selected) {
+  border-top-left-radius: 0.25rem;
+  border-top-right-radius: 0.25rem;
+}
+
+.ProseMirror li.block-selected:last-child,
+.ProseMirror li.block-selected:not(:has(+ .block-selected)) {
+  border-bottom-left-radius: 0.25rem;
+  border-bottom-right-radius: 0.25rem;
+}
+
+.ProseMirror .block-selected + .block-selected {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.ProseMirror .block-selected:has(+ .block-selected) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 .ProseMirror .block-selected::selection,
-.ProseMirror .block-selected *::selection {
-  background: transparent;
+.ProseMirror .block-selected *::selection,
+.ProseMirror .block-selected *::-moz-selection,
+.ProseMirror ol:has(.block-selected) ::selection,
+.ProseMirror ul:has(.block-selected) ::selection {
+  background: transparent !important;
+  color: inherit !important;
 }
 
 .ProseMirror p.is-editor-empty:first-child::before {
