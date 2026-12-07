@@ -256,7 +256,7 @@ export function BlockAlign({ editor, host }: { editor: Editor; host: HTMLElement
       size="icon-sm"
       aria-label={target?.alignable ? "Move block or change alignment" : "Move block"}
       tabIndex={-1}
-      className="cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
+      className="cursor-grab touch-none text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)] active:cursor-grabbing"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -274,7 +274,7 @@ export function BlockAlign({ editor, host }: { editor: Editor; host: HTMLElement
 
   return (
     <>
-      {drop ? <div className="pointer-events-none absolute right-0 left-16 z-10 h-0.5 bg-primary" style={{ top: drop.top }} /> : null}
+      {drop ? <div className="pointer-events-none absolute right-0 left-16 z-10 h-0.5 bg-[var(--ag-accent-primary)]" style={{ top: drop.top }} /> : null}
       {target ? (
         <div ref={controlsRef} className="absolute left-0 z-10 flex items-center" style={{ top: target.top }}>
           <Button
@@ -282,7 +282,7 @@ export function BlockAlign({ editor, host }: { editor: Editor; host: HTMLElement
             size="icon-sm"
             aria-label="Add block"
             tabIndex={-1}
-            className="text-muted-foreground"
+            className="text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)]"
             onMouseDown={(event) => event.preventDefault()}
             onClick={addBlock}
           >

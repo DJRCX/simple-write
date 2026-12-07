@@ -1,7 +1,17 @@
 import { useEffect, useRef, useState, type DragEvent } from "react"
-import { EllipsisIcon, FilePlusIcon, FolderOpenIcon, SaveIcon, XIcon } from "lucide-react"
+import {
+  FilePlusIcon,
+  FolderOpenIcon,
+  PanelLeftCloseIcon,
+  PanelLeftIcon,
+  SaveIcon,
+  SearchIcon,
+  SettingsIcon,
+  XIcon,
+} from "lucide-react"
 import { editorBridge } from "@/editor/bridge"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -23,8 +33,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
-import { Separator } from "@/components/ui/separator"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { WriteEditor, type WriteEditorHandle } from "@/components/write-editor"
@@ -70,6 +79,25 @@ type Prompt = {
 }
 
 const initialDocument = createDocument()
+const SIDEBAR_KEY = "simple-write.sidebar"
+
+function loadSidebarOpen() {
+  try {
+    const value = localStorage.getItem(SIDEBAR_KEY)
+    if (value === null) return true
+    return value !== "0"
+  } catch {
+    return true
+  }
+}
+
+function saveSidebarOpen(open: boolean) {
+  try {
+    localStorage.setItem(SIDEBAR_KEY, open ? "1" : "0")
+  } catch {
+    /* ignore */
+  }
+}
 
 function imageAlt(src: string) {
   if (src.startsWith("data:")) return "Image"
@@ -82,6 +110,7 @@ export default function App() {
   const [activeId, setActiveId] = useState(initialDocument.id)
   const [mode, setMode] = useState<"formatted" | "raw">("formatted")
   const [focus, setFocus] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(loadSidebarOpen)
   const [theme, setTheme] = useState<ThemeChoice>(loadTheme)
   const [recent, setRecent] = useState<string[]>(loadRecent)
   const [error, setError] = useState<string | null>(null)
@@ -104,6 +133,8 @@ export default function App() {
   modeRef.current = mode
 
   const active = documents.find((document) => document.id === activeId) ?? documents[0]
+  const dirty = active ? isDirty(active) : false
+  const showSidebar = sidebarOpen && !focus
 
   function replaceDocument(id: string, recipe: (document: DocumentRecord) => DocumentRecord) {
     const next = documentsRef.current.map((document) => (document.id === id ? recipe(document) : document))
@@ -124,6 +155,20 @@ export default function App() {
       current.resolve(choice)
       return null
     })
+  }
+
+  function toggleSidebar() {
+    setSidebarOpen((open) => {
+      const next = !open
+      saveSidebarOpen(next)
+      return next
+    })
+  }
+
+  function openFind() {
+    setFindOpen(true)
+    setFindCursor(0)
+    requestAnimationFrame(() => findInputRef.current?.focus())
   }
 
   async function saveDocument(id: string, saveAs = false) {
@@ -384,9 +429,10 @@ export default function App() {
         void closeTab(activeIdRef.current)
       } else if (key === "f") {
         event.preventDefault()
-        setFindOpen(true)
-        setFindCursor(0)
-        requestAnimationFrame(() => findInputRef.current?.focus())
+        openFind()
+      } else if (key === "b" && event.shiftKey) {
+        event.preventDefault()
+        if (!focus) toggleSidebar()
       } else if (key === "m" && event.shiftKey) {
         event.preventDefault()
         setMode((current) => (current === "formatted" ? "raw" : "formatted"))
@@ -411,7 +457,7 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown)
     // Keyboard actions read the latest documents through refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [focus])
 
   async function onBrowserDrop(event: DragEvent) {
     if (isDesktop()) return
@@ -427,217 +473,298 @@ export default function App() {
     if (images.length) await attachSources(images)
   }
 
+  const statusLabel =
+    status === "Saved" && !dirty ? "Saved" : dirty ? "Unsaved" : "No changes"
+
   return (
     <TooltipProvider>
       <div
-        className="flex h-svh flex-col bg-background text-foreground"
+        className="flex h-svh bg-[var(--ag-bg-shell)] text-[var(--ag-text-primary)]"
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => void onBrowserDrop(event)}
       >
-        {focus ? (
-          <div className="flex justify-end px-3 py-2">
-            <Button variant="outline" size="sm" onClick={() => setFocus(false)}>
-              Exit focus
-            </Button>
-          </div>
-        ) : (
-          <header className="border-b border-border">
-            <div className="flex items-center gap-1 px-2 py-1.5" role="toolbar" aria-label="Document">
-              <img src="/images/logo.png" alt="Simple Write" className="size-8 object-cover" />
-              <Button variant="ghost" size="sm" onClick={newTab}>
-                <FilePlusIcon data-icon="inline-start" />
-                New
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => void openFromPicker()}>
-                <FolderOpenIcon data-icon="inline-start" />
-                Open
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => void saveDocument(active.id)}>
-                <SaveIcon data-icon="inline-start" />
-                Save
-              </Button>
-              <div className="ml-auto flex items-center gap-1">
-                <ToggleGroup
-                  aria-label="Editor mode"
-                  size="sm"
-                  spacing={1}
-                  className="rounded-lg bg-muted/60 p-0.5"
-                  value={[mode]}
-                  onValueChange={(value) => {
-                    const next = value.at(-1)
-                    if (next === "formatted" || next === "raw") setMode(next)
-                  }}
-                >
-                  <ToggleGroupItem
-                    value="formatted"
-                    className="rounded-md aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm"
-                  >
-                    Formatted
-                  </ToggleGroupItem>
-                  <ToggleGroupItem
-                    value="raw"
-                    className="rounded-md aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm"
-                  >
-                    Markdown
-                  </ToggleGroupItem>
-                </ToggleGroup>
+        {showSidebar ? (
+          <aside className="flex w-[252px] shrink-0 flex-col justify-between px-3 pt-2 pb-3">
+            <div className="flex min-h-0 flex-1 flex-col gap-3">
+              <div className="flex items-center gap-3 pl-1">
+                <img src="/images/logo.png" alt="Simple Write" className="size-[18px] object-cover" />
                 <Button
                   variant="ghost"
-                  size="sm"
+                  size="icon-sm"
+                  aria-label="Collapse sidebar"
+                  className="size-4 p-0 text-[var(--ag-text-secondary)] hover:bg-transparent hover:text-[var(--ag-text-primary)]"
+                  onClick={toggleSidebar}
+                >
+                  <PanelLeftCloseIcon className="size-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Find"
                   aria-pressed={findOpen}
-                  className={findOpen ? "bg-muted" : undefined}
+                  className="size-4 p-0 text-[var(--ag-text-secondary)] hover:bg-transparent hover:text-[var(--ag-text-primary)]"
                   onClick={() => {
-                    setFindOpen((open) => !open)
-                    setFindCursor(0)
-                    requestAnimationFrame(() => findInputRef.current?.focus())
+                    if (findOpen) setFindOpen(false)
+                    else openFind()
                   }}
                 >
-                  Find
-                </Button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button variant="ghost" size="icon-sm" aria-label="More actions">
-                        <EllipsisIcon />
-                      </Button>
-                    }
-                  />
-                  <DropdownMenuContent align="end" className="w-72 min-w-72">
-                    <DropdownMenuItem onClick={() => void saveDocument(active.id, true)}>Save As</DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuGroup>
-                      <DropdownMenuLabel>Recent files</DropdownMenuLabel>
-                      {recent.length ? (
-                        recent.map((path) => (
-                          <DropdownMenuItem
-                            key={path}
-                            title={path}
-                            className="min-w-0"
-                            onClick={() => void openPaths([path])}
-                          >
-                            <span className="truncate">{fileTitle(path)}</span>
-                          </DropdownMenuItem>
-                        ))
-                      ) : (
-                        <DropdownMenuItem disabled>No recent files</DropdownMenuItem>
-                      )}
-                    </DropdownMenuGroup>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuGroup>
-                      <DropdownMenuLabel>Theme</DropdownMenuLabel>
-                      <DropdownMenuRadioGroup value={theme} onValueChange={(value) => setTheme(value as ThemeChoice)}>
-                        <DropdownMenuRadioItem value="system">System</DropdownMenuRadioItem>
-                        <DropdownMenuRadioItem value="light">Light</DropdownMenuRadioItem>
-                        <DropdownMenuRadioItem value="dark">Dark</DropdownMenuRadioItem>
-                      </DropdownMenuRadioGroup>
-                    </DropdownMenuGroup>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => setFocus(true)}>Focus mode</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setShortcutsOpen(true)}>Keyboard shortcuts</DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            </div>
-            {findOpen ? (
-              <div className="flex items-center gap-2 px-2 pb-2">
-                <Input
-                  ref={findInputRef}
-                  aria-label="Find"
-                  value={findQuery}
-                  onChange={(event) => {
-                    setFindQuery(event.target.value)
-                    setFindCursor(0)
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault()
-                      setFindCursor((cursor) => cursor + (event.shiftKey ? -1 : 1))
-                    }
-                    if (event.key === "Escape") setFindOpen(false)
-                  }}
-                />
-                <span className="text-sm text-muted-foreground">{findCount}</span>
-                <Button variant="ghost" size="sm" onClick={() => setFindCursor((cursor) => cursor - 1)}>
-                  Previous
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setFindCursor((cursor) => cursor + 1)}>
-                  Next
+                  <SearchIcon className="size-4" />
                 </Button>
               </div>
-            ) : null}
-            <ScrollArea className="w-full">
-              <div className="flex w-max items-center gap-1 px-2 pb-2" role="tablist" aria-label="Open documents">
-                {documents.map((document) => {
-                  const title = fileTitle(document.path)
-                  const selected = document.id === active.id
-                  return (
-                    <div
-                      key={document.id}
-                      className={cn(
-                        "inline-flex items-center rounded-md border border-transparent",
-                        selected ? "border-border/60 bg-muted" : "hover:bg-muted/60",
-                      )}
-                    >
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        role="tab"
-                        aria-selected={selected}
-                        className={selected ? "text-foreground" : "text-muted-foreground"}
-                        onClick={() => setActiveId(document.id)}
-                      >
-                        {isDirty(document) ? "• " : ""}
-                        {title}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        className="mr-0.5"
-                        aria-label={`Close ${title}`}
-                        onClick={() => void closeTab(document.id)}
-                      >
-                        <XIcon />
-                      </Button>
-                    </div>
-                  )
-                })}
-              </div>
-              <ScrollBar orientation="horizontal" />
-            </ScrollArea>
-          </header>
-        )}
 
-        {error ? (
-          <Alert variant="destructive" className="m-3">
-            <AlertTitle>Something went wrong</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
+              <div className="flex flex-col gap-2">
+                <Button variant="secondary" className="h-[38px] w-full justify-center" onClick={newTab}>
+                  <FilePlusIcon data-icon="inline-start" className="size-4" />
+                  New Document
+                </Button>
+                <Button variant="ghost" size="sm" className="h-8 w-full justify-start px-2.5" onClick={() => void openFromPicker()}>
+                  <FolderOpenIcon data-icon="inline-start" className="size-4" />
+                  Open…
+                </Button>
+              </div>
+
+              <ScrollArea className="min-h-0 flex-1">
+                <div className="flex flex-col gap-4 pr-1">
+                  <div className="flex flex-col gap-0.5" role="tablist" aria-label="Open documents">
+                    <p className="px-2.5 pb-1 text-[12px] font-medium tracking-[0.1px] text-[var(--ag-text-muted)]">
+                      Open
+                    </p>
+                    {documents.map((document) => {
+                      const title = fileTitle(document.path)
+                      const selected = document.id === active.id
+                      const documentDirty = isDirty(document)
+                      return (
+                        <div
+                          key={document.id}
+                          className={cn(
+                            "group relative flex h-9 items-center gap-2.5 rounded-[8px] px-2.5",
+                            selected
+                              ? "ag-nav-active text-[var(--ag-text-primary)]"
+                              : "text-[var(--ag-text-secondary)] hover:bg-[var(--ag-bg-control-subtle)] hover:text-[var(--ag-text-primary)]",
+                          )}
+                        >
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={selected}
+                            className="flex min-w-0 flex-1 items-center gap-2 text-left text-[13px] font-medium outline-none"
+                            onClick={() => setActiveId(document.id)}
+                          >
+                            <span
+                              className={cn(
+                                "size-1.5 shrink-0 rounded-full",
+                                documentDirty ? "bg-[var(--ag-accent-primary)]" : "bg-transparent",
+                              )}
+                              aria-hidden={!documentDirty}
+                            />
+                            <span className="truncate">{title}</span>
+                          </button>
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            className={cn(
+                              "size-5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100",
+                              selected && "opacity-70",
+                            )}
+                            aria-label={`Close ${title}`}
+                            onClick={() => void closeTab(document.id)}
+                          >
+                            <XIcon className="size-3" />
+                          </Button>
+                        </div>
+                      )
+                    })}
+                  </div>
+
+                  <div className="flex flex-col gap-0.5">
+                    <p className="px-2.5 pb-1 text-[12px] font-medium tracking-[0.1px] text-[var(--ag-text-muted)]">
+                      Recent
+                    </p>
+                    {recent.length ? (
+                      recent.map((path) => (
+                        <button
+                          key={path}
+                          type="button"
+                          title={path}
+                          className="truncate rounded-[8px] px-2.5 py-2 text-left text-[13px] text-[var(--ag-text-secondary)] hover:bg-[var(--ag-bg-control-subtle)] hover:text-[var(--ag-text-primary)]"
+                          onClick={() => void openPaths([path])}
+                        >
+                          {fileTitle(path)}
+                        </button>
+                      ))
+                    ) : (
+                      <p className="px-2.5 py-2 text-[12px] text-[var(--ag-text-muted)]">No recent files</p>
+                    )}
+                  </div>
+                </div>
+              </ScrollArea>
+            </div>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-[18px] justify-start gap-2.5 px-2.5 text-[13px] font-medium text-[var(--ag-text-primary)] hover:bg-transparent"
+                  >
+                    <SettingsIcon className="size-4" />
+                    Settings
+                  </Button>
+                }
+              />
+              <DropdownMenuContent align="start" side="top" className="w-64 min-w-64">
+                <DropdownMenuItem onClick={() => void saveDocument(active.id, true)}>Save As</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Theme</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup value={theme} onValueChange={(value) => setTheme(value as ThemeChoice)}>
+                    <DropdownMenuRadioItem value="system">System</DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="light">Light</DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="dark">Dark</DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setFocus(true)}>Focus mode</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setShortcutsOpen(true)}>Keyboard shortcuts</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </aside>
         ) : null}
 
-        <main className="min-h-0 flex-1 overflow-auto bg-background">
-          <div className="w-full px-4 py-4 sm:px-6 sm:py-5">
-            <WriteEditor
-              key={active.id}
-              ref={editorRef}
-              draft={active.draft}
-              mode={mode}
-              find={{ open: findOpen, query: findQuery, cursor: findCursor }}
-              onDraft={(draft) => replaceDocument(active.id, (document) => ({ ...document, draft }))}
-              onFindCount={setFindCount}
-            />
-          </div>
-        </main>
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 flex-col",
+            focus ? "p-0" : showSidebar ? "py-2.5 pr-2.5" : "p-2.5",
+          )}
+        >
+          <div
+            className={cn(
+              "flex min-h-0 flex-1 flex-col overflow-hidden border border-[var(--ag-border-canvas)] bg-[var(--ag-bg-canvas)]",
+              focus ? "rounded-none border-0" : "rounded-[16px]",
+            )}
+          >
+            {focus ? (
+              <div className="flex justify-end px-4 py-3">
+                <Button variant="secondary" size="sm" onClick={() => setFocus(false)}>
+                  Exit focus
+                </Button>
+              </div>
+            ) : (
+              <header className="flex flex-col gap-3 px-7 pt-[22px]">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    {!showSidebar ? (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Expand sidebar"
+                        className="size-7 shrink-0 text-[var(--ag-text-secondary)]"
+                        onClick={toggleSidebar}
+                      >
+                        <PanelLeftIcon className="size-4" />
+                      </Button>
+                    ) : null}
+                    <h1 className="truncate text-[20px] leading-[26px] font-semibold tracking-[-0.3px] text-[var(--ag-text-primary)]">
+                      {fileTitle(active.path)}
+                    </h1>
+                    <Badge variant="default">{statusLabel}</Badge>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    <ToggleGroup
+                      aria-label="Editor mode"
+                      size="sm"
+                      value={[mode]}
+                      onValueChange={(value) => {
+                        const next = value.at(-1)
+                        if (next === "formatted" || next === "raw") setMode(next)
+                      }}
+                    >
+                      <ToggleGroupItem value="formatted">Formatted</ToggleGroupItem>
+                      <ToggleGroupItem value="raw">Markdown</ToggleGroupItem>
+                    </ToggleGroup>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-pressed={findOpen}
+                      className={findOpen ? "bg-[var(--ag-bg-control-subtle)]" : undefined}
+                      onClick={() => {
+                        if (findOpen) setFindOpen(false)
+                        else openFind()
+                      }}
+                    >
+                      Find
+                    </Button>
+                    <Button className="h-[38px] min-w-[110px]" onClick={() => void saveDocument(active.id)}>
+                      <SaveIcon data-icon="inline-start" className="size-4" />
+                      Save
+                    </Button>
+                  </div>
+                </div>
 
-        {focus ? null : (
-          <>
-            <Separator />
-            <footer className="flex items-center gap-3 px-3 py-2 text-sm text-muted-foreground">
-              <span className="min-w-0 flex-1 truncate">{active.path ?? "Not saved yet"}</span>
-              <span aria-live="polite">{status === "Saved" && !isDirty(active) ? "Saved" : isDirty(active) ? "Unsaved changes" : "No changes"}</span>
-              <span>{wordCount(active.draft)} words</span>
-            </footer>
-          </>
-        )}
+                {findOpen ? (
+                  <div className="flex items-center gap-2 pb-1">
+                    <div className="flex min-w-0 flex-1 items-center gap-2 rounded-[8px] bg-[var(--ag-bg-input)] px-2.5">
+                      <SearchIcon className="size-3.5 shrink-0 text-[var(--ag-text-muted)]" />
+                      <Input
+                        ref={findInputRef}
+                        aria-label="Find"
+                        value={findQuery}
+                        className="h-[34px] border-0 bg-transparent px-0 shadow-none focus-visible:border-0 focus-visible:ring-0"
+                        placeholder="Search in document…"
+                        onChange={(event) => {
+                          setFindQuery(event.target.value)
+                          setFindCursor(0)
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault()
+                            setFindCursor((cursor) => cursor + (event.shiftKey ? -1 : 1))
+                          }
+                          if (event.key === "Escape") setFindOpen(false)
+                        }}
+                      />
+                    </div>
+                    <span className="font-mono text-[12px] text-[var(--ag-text-muted)]">{findCount}</span>
+                    <Button variant="ghost" size="sm" onClick={() => setFindCursor((cursor) => cursor - 1)}>
+                      Previous
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => setFindCursor((cursor) => cursor + 1)}>
+                      Next
+                    </Button>
+                  </div>
+                ) : null}
+              </header>
+            )}
+
+            {error ? (
+              <Alert variant="destructive" className="mx-7 mt-3">
+                <AlertTitle>Something went wrong</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            ) : null}
+
+            <main className="min-h-0 flex-1 overflow-auto px-7 py-4">
+              <WriteEditor
+                key={active.id}
+                ref={editorRef}
+                draft={active.draft}
+                mode={mode}
+                find={{ open: findOpen, query: findQuery, cursor: findCursor }}
+                onDraft={(draft) => replaceDocument(active.id, (document) => ({ ...document, draft }))}
+                onFindCount={setFindCount}
+              />
+            </main>
+
+            {focus ? null : (
+              <footer className="flex items-center gap-3 border-t border-[var(--ag-border-subtle)] px-7 py-3 font-mono text-[12px] leading-4 text-[var(--ag-text-muted)]">
+                <span className="min-w-0 flex-1 truncate">{active.path ?? "Not saved yet"}</span>
+                <span aria-live="polite">{status === "Saved" && !dirty ? "Saved" : dirty ? "Unsaved changes" : "No changes"}</span>
+                <span>{wordCount(active.draft)} words</span>
+              </footer>
+            )}
+          </div>
+        </div>
 
         <Dialog open={prompt !== null} onOpenChange={(open) => { if (!open) finishPrompt("cancel") }}>
           <DialogContent>
@@ -646,7 +773,7 @@ export default function App() {
               <DialogDescription>{prompt?.description}</DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button variant="outline" onClick={() => finishPrompt("cancel")}>Cancel</Button>
+              <Button variant="ghost" onClick={() => finishPrompt("cancel")}>Cancel</Button>
               {prompt?.allowDiscard ? (
                 <Button variant="destructive" onClick={() => finishPrompt("discard")}>Discard</Button>
               ) : null}
@@ -681,13 +808,14 @@ export default function App() {
               <DialogTitle>Keyboard shortcuts</DialogTitle>
               <DialogDescription>File commands follow the usual text editor keys.</DialogDescription>
             </DialogHeader>
-            <ul className="flex flex-col gap-2 text-sm">
+            <ul className="flex flex-col gap-2 font-mono text-[12px] text-[var(--ag-text-secondary)]">
               <li>New: Ctrl+N</li>
               <li>Open: Ctrl+O</li>
               <li>Save: Ctrl+S</li>
               <li>Save As: Ctrl+Shift+S</li>
               <li>Close: Ctrl+W</li>
               <li>Find: Ctrl+F</li>
+              <li>Toggle sidebar: Ctrl+Shift+B</li>
               <li>Next tab: Ctrl+Tab</li>
               <li>Markdown: Ctrl+Shift+M</li>
               <li>Focus mode: Ctrl+Shift+Enter</li>

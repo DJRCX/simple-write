@@ -71,7 +71,7 @@ export const SlashList = forwardRef<SlashListHandle, SuggestionProps<SlashItem, 
         shouldFilter={false}
         value={props.items[index]?.id ?? ""}
         aria-label="Slash commands"
-        className="w-72 border border-border shadow-md"
+        className="w-72"
         onKeyDownCapture={(event) => {
           if (onListKeyDown(event.nativeEvent)) event.stopPropagation()
         }}
@@ -85,7 +85,7 @@ export const SlashList = forwardRef<SlashListHandle, SuggestionProps<SlashItem, 
                 value={item.id}
                 data-active={itemIndex === index ? "true" : "false"}
                 aria-selected={itemIndex === index}
-                className={itemIndex === index ? "bg-muted" : undefined}
+                className={itemIndex === index ? "bg-[var(--ag-bg-selection)]" : undefined}
                 onMouseMove={(event) => {
                   if (event.movementX === 0 && event.movementY === 0) return
                   if (indexRef.current !== itemIndex) choose(itemIndex)

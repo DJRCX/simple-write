@@ -177,7 +177,7 @@ export const WriteEditor = forwardRef<WriteEditorHandle, WriteEditorProps>(funct
         ref={textareaRef}
         aria-label="Markdown source"
         value={draft}
-        className="markdown-source min-h-[70vh] resize-none rounded-none border-0 bg-transparent px-0 py-0 shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
+        className="markdown-source min-h-[70vh] resize-none rounded-none border-0 bg-transparent px-0 py-0 text-[13px] leading-[1.65] text-[var(--ag-text-primary)] shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
         onChange={(event) => onDraft(event.target.value)}
         onKeyDown={(event) => {
           if (event.key !== "Tab") return
@@ -210,7 +210,7 @@ export const WriteEditor = forwardRef<WriteEditorHandle, WriteEditorProps>(funct
   }
 
   return (
-    <div ref={(node) => { hostRef.current = node; setHost(node) }} className="relative pl-16">
+    <div ref={(node) => { hostRef.current = node; setHost(node) }} className="relative mx-auto max-w-[52rem] pl-16">
       {editor ? <BlockAlign editor={editor} host={host} /> : null}
       <EditorContent editor={editor} />
     </div>

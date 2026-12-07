@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react"
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import {
   ArrowRight,
   ArrowUpRight,
@@ -6,7 +6,9 @@ import {
   FileText,
   FolderOpen,
   Monitor,
+  Moon,
   Sparkles,
+  Sun,
   X,
 } from "lucide-react"
 import { DotPattern } from "@/components/dot-pattern"
@@ -15,6 +17,7 @@ import { Playground } from "@/components/playground"
 const RELEASES = "https://github.com/DJRCX/simple-write/releases/latest"
 const REPO = "https://github.com/DJRCX/simple-write"
 const LOGO = "/images/logo.png"
+const THEME_KEY = "simple-write.website.theme"
 
 const features = [
   {
@@ -62,6 +65,7 @@ const shortcuts = [
   ["Save", "Ctrl+S"],
   ["Save As", "Ctrl+Shift+S"],
   ["Find", "Ctrl+F"],
+  ["Toggle sidebar", "Ctrl+Shift+B"],
   ["Formatted / Markdown", "Ctrl+Shift+M"],
   ["Focus mode", "Ctrl+Shift+Enter"],
 ]
@@ -131,8 +135,32 @@ function Reveal({
   )
 }
 
+function loadTheme(): "light" | "dark" {
+  try {
+    const stored = localStorage.getItem(THEME_KEY)
+    if (stored === "light" || stored === "dark") return stored
+  } catch {
+    /* ignore */
+  }
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+}
+
 export default function App() {
   const heroRef = useRef<HTMLElement>(null)
+  const [theme, setTheme] = useState<"light" | "dark">("light")
+
+  useEffect(() => {
+    setTheme(loadTheme())
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", theme === "dark")
+    try {
+      localStorage.setItem(THEME_KEY, theme)
+    } catch {
+      /* ignore */
+    }
+  }, [theme])
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -169,6 +197,14 @@ export default function App() {
             <a className="nav-github" href={REPO} target="_blank" rel="noreferrer">
               GitHub
             </a>
+            <button
+              type="button"
+              className="theme-toggle"
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              onClick={() => setTheme((current) => (current === "dark" ? "light" : "dark"))}
+            >
+              {theme === "dark" ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}
+            </button>
           </nav>
         </div>
       </header>
